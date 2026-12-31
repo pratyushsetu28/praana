@@ -1,3 +1,5 @@
+![Project banner](docs/assets/banner.svg)
+
 # Praana
 
 A React Native app for a daily breathing and meditation practice. Built with
@@ -115,3 +117,16 @@ not part of this source release. No on-device LLM is used in the current app.
 
 This public repository starts with a sanitized snapshot of the current app;
 older local development history is intentionally not included.
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+  Plan["Today / 30-day plan"] --> Practice["Breathing + meditation"]
+  Camera["Native camera / ML Kit"] --> Feedback["Rule-based posture feedback"]
+  Feedback --> Voice["System TTS coach"]
+  Practice --> Local["On-device journal + history"]
+  OAuth["Optional Google OAuth"] --> Supabase["Supabase auth + profile"]
+```
+
+[Publication verification](VERIFICATION.md) · [GitHub profile](https://github.com/pratyushsetu28)
