@@ -130,3 +130,56 @@ flowchart LR
 ```
 
 [Publication verification](VERIFICATION.md) · [GitHub profile](https://github.com/pratyushsetu28)
+
+## Implementation walkthrough
+### Daily practice data flow
+
+Onboarding captures goals, concerns and commitment. `utils/planGenerator.ts` creates a 30-day plan that includes breathing practice and meditation. The Today screen uses `utils/planSummary.ts` and `components/TodayPlanCard.tsx` to explain the current day and next practice. Existing saved plans are migrated so meditation can be added without discarding progress.
+
+Practice completion updates device-local history. At the end of meditation, the “anything to note” feedback is appended to that calendar day's journal entry through `utils/journalStorage.ts`; it does not open a second journal composer. `utils/journalDate.ts` centralizes local-date navigation so journal browsing can move in both directions consistently.
+
+### Camera and coaching pipeline
+
+```mermaid
+sequenceDiagram
+  participant UI as Practice screen
+  participant Camera as Vision Camera frame processor
+  participant ML as Native ML Kit detector
+  participant Coach as StudentModel
+  participant Voice as System TTS
+  UI->>Camera: Camera permission / start session
+  Camera->>ML: Video frames
+  ML->>Coach: Pose landmarks
+  Coach->>Coach: Rule-based posture checks / pacing
+  Coach->>Voice: Coaching text
+  UI->>Camera: Stop on pause / screen exit
+```
+
+ML Kit supplies body landmarks; the app applies geometric/rule-based coaching to those outputs. `models/StudentModel.ts` is not a trained neural model or an LLM: its `loadModel` interface does not download model weights. System TTS voices vary by device and installed voice packs. The male Indian-English preference is a selection policy, not a bundled custom Android voice transferred to iOS.
+
+`models/AmbientMusic.ts` owns asynchronous audio lifecycle and cleanup. Regression tests cover its mocked state transitions, but do not establish that a referenced remote track is playable or licensed for App Store distribution.
+
+### State, authentication and boundaries
+
+| State | Location / behavior |
+| --- | --- |
+| Daily plan, practice history, journal and preferences | Device-local persistence; available in guest mode |
+| Login session | Supabase auth when configured |
+| Reminder profile | Optional Supabase `profiles` table, protected by per-user policies |
+| Local reminders | Native notification scheduling |
+| Live camera frames | Native pose-processing path; not a browser camera implementation |
+
+`contexts/AuthContext.tsx`, `utils/googleAuth.ts`, `utils/webCrypto.ts` and `app/auth/callback.tsx` implement the auth lifecycle. Browser sign-in routes through Supabase's provider endpoint, then Google, and returns through the app callback. The initial Supabase URL is an OAuth broker step; it is not a replacement account form. Guest startup is tested without backend configuration. Local practice data should not be assumed to synchronize between devices merely because the user signs in.
+
+### Verification evidence
+
+The publication checks passed a clean dependency install, TypeScript, **17 regression tests**, lint with warnings/zero errors, and an iOS JavaScript export. These establish source/package correctness for the checked paths. Native camera tracking, real remote audio, Google sign-in, notification delivery and account deletion still need end-to-end checks using the operator's own backend and physical devices. Simulator UI testing cannot validate a live iPhone camera.
+
+### References and technical background
+
+- [ML Kit pose detection](https://developers.google.com/ml-kit/vision/pose-detection) — the actual third-party landmark SDK integration.
+- Bazarevsky et al. (2020), [BlazePose: On-device Real-time Body Pose Tracking](https://arxiv.org/abs/2006.10204) — background on efficient pose tracking; this repository does not train or reproduce that model.
+- [Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/) — why native frame processors require a development build.
+- [Supabase native mobile deep linking](https://supabase.com/docs/guides/auth/native-mobile-deep-linking) — callback configuration for the optional auth path.
+
+[CI setup note](.github/CI-SETUP.md) explains how to activate the checked-in workflow example; GitHub Actions is not enabled by the example file alone.
